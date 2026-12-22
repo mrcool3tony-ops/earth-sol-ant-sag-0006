@@ -36,6 +36,12 @@ class SannCloudHandler(http.server.SimpleHTTPRequestHandler):
                 "latest_files": sorted(files)[-5:]
             }
             self.wfile.write(json.dumps(data).encode())
+        elif self.path == "/api/env-check":
+            self.send_response(200)
+            self.send_header("Content-type", "application/json")
+            self.end_headers()
+            keys = {k: len(v.strip()) for k, v in os.environ.items() if "PAYPAL" in k.upper()}
+            self.wfile.write(json.dumps(keys).encode())
         else:
             super().do_GET()
 
