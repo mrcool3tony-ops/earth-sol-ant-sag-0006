@@ -4,38 +4,100 @@
 <title>SANN Edge Cloud | EARTH-SOL-ANT-SAG-0006</title>
 <style>
   body { background:#0b0f19; color:#00ffcc; font-family:monospace; padding:20px; }
-  .card { border:1px solid #00ffcc44; background:#111827; padding:15px; margin-bottom:15px; border-radius:6px; }
-  button { background:#00ffcc; color:#0b0f19; border:none; padding:8px 14px; font-weight:bold; cursor:pointer; margin-right:8px; }
-  input { background:#1f2937; color:#fff; border:1px solid #374151; padding:8px; width:260px; }
-  pre { background:#000; padding:10px; color:#a7f3d0; overflow-x:auto; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:15px; }
+  .card { border:1px solid #00ffcc44; background:#111827; padding:15px; border-radius:6px; margin-bottom:15px; }
+  button { background:#00ffcc; color:#0b0f19; border:none; padding:8px 12px; font-weight:bold; cursor:pointer; margin:4px 4px 4px 0; }
+  input, select { background:#1f2937; color:#fff; border:1px solid #374151; padding:8px; width:95%; margin-bottom:8px; }
+  pre { background:#000; padding:10px; color:#a7f3d0; overflow-x:auto; max-height:180px; }
+  .tier-list { font-size:12px; color:#9ca3af; margin-bottom:10px; line-height:1.5; }
 </style>
 </head>
 <body>
   <h2>SANN EDGE CLOUD // EARTH-SOL-ANT-SAG-0006</h2>
   <div class="card" id="telemetry">Loading node telemetry...</div>
-  <div class="card">
-    <h3>Edge Compute & Local Storage Test</h3>
-    <input type="text" id="taskInput" placeholder="Enter local task or data payload...">
-    <button onclick="sendTask('/api/alpha5')">Run Alpha 5</button>
-    <button onclick="sendTask('/api/alpha6')">Run Alpha 6</button>
-    <button onclick="sendTask('/api/storage')">Save to Local Blob</button>
-    <pre id="output">Awaiting command...</pre>
+  <div class="grid">
+    <div class="card">
+      <h3>Alpha 5 / Alpha 6 (Ollama) & Blob Storage</h3>
+      <input type="text" id="taskInput" placeholder="Prompt for Alpha 6 or payload...">
+      <div>
+        <button onclick="sendTask('/api/alpha5')">Alpha 5 (Fast)</button>
+        <button onclick="sendTask('/api/alpha6')">Alpha 6 (Ollama AI)</button>
+        <button onclick="sendTask('/api/storage')">Save JSON</button>
+      </div>
+      <pre id="output">Ready...</pre>
+    </div>
+    <div class="card">
+      <h3>SANN Edge Cloud Plans // PayPal Gateway</h3>
+      <div class="tier-list">
+        • <b>$4.99</b> — Community Supporter & Demo Access<br>
+        • <b>$15.00</b> — Starter Edge Node (Alpha 5/6 API)<br>
+        • <b>$49.00</b> — Pro Local AI Setup (Ollama + LAN)<br>
+        • <b>$150.00</b> — Custom Sovereign Node Deployment
+      </div>
+      <select id="planSelect">
+        <option value="4.99">Community Supporter — $4.99 USD</option>
+        <option value="15.00">Starter Edge Node — $15.00 USD</option>
+        <option value="49.00">Pro Local AI Setup — $49.00 USD</option>
+        <option value="150.00">Custom Sovereign Node — $150.00 USD</option>
+      </select>
+      <div id="paypal-button-container">Loading PayPal Gateway...</div>
+    </div>
   </div>
 <script>
+  let paypalLoaded = false;
+
   async function loadStatus() {
     const r = await fetch('/api/status');
     const d = await r.json();
     document.getElementById('telemetry').innerHTML =
-      `<b>NODE:</b> ${d.node_id} | <b>STATUS:</b> ${d.status} | <b>CLOUD DEP:</b> ${d.cloud_dependency}<br>` +
-      `<b>ALPHA 5:</b> ${d.modules.Alpha_5} | <b>ALPHA 6:</b> ${d.modules.Alpha_6} | <b>STORAGE:</b> ${d.modules.Storage}`;
+      `<b>NODE:</b> ${d.node_id} (${d.host}) | <b>OLLAMA:</b> ${d.ollama_status} | <b>PAYPAL:</b> ${d.paypal_ready ? d.paypal_mode.toUpperCase() : 'NO KEYS SET'}<br>` +
+      `<b>OBJECTS:</b> ${d.storage_count} | <b>RECENT BLOBS:</b> ${d.latest_files.join(', ') || 'None'}`;
+
+    if (d.paypal_ready && !paypalLoaded) {
+      paypalLoaded = true;
+      const s = document.createElement('script');
+      s.src = `https://paypal.com{d.paypal_client_id}&currency=USD`;
+      s.onload = renderPayPalButton;
+      document.head.appendChild(s);
+    } else if (!d.paypal_ready) {
+      document.getElementById('paypal-button-container').innerHTML =
+        `<small style="color:#fbbf24;">Add PAYPAL_CLIENT_ID & PAYPAL_SECRET in Render Environment to activate live buttons.</small>`;
+    }
   }
+
+  function renderPayPalButton() {
+    document.getElementById('paypal-button-container').innerHTML = '';
+    paypal.Buttons({
+      createOrder: async () => {
+        const amount = document.getElementById('planSelect').value;
+        const r = await fetch('/api/paypal/create-order', {
+          method: 'POST',
+          body: JSON.stringify({ amount, currency: 'USD' })
+        });
+        const order = await r.json();
+        return order.id;
+      },
+      onApprove: async (data) => {
+        const r = await fetch('/api/paypal/capture-order', {
+          method: 'POST',
+          body: JSON.stringify({ orderID: data.orderID })
+        });
+        const details = await r.json();
+        document.getElementById('output').textContent = JSON.stringify(details, null, 2);
+        loadStatus();
+      }
+    }).render('#paypal-button-container');
+  }
+
   async function sendTask(endpoint) {
-    const task = document.getElementById('taskInput').value || 'System Check';
+    const task = document.getElementById('taskInput').value || 'Status check';
+    document.getElementById('output').textContent = 'Processing...';
     const r = await fetch(endpoint, { method:'POST', body: JSON.stringify({task}) });
     const d = await r.json();
     document.getElementById('output').textContent = JSON.stringify(d, null, 2);
     loadStatus();
   }
+
   loadStatus(); setInterval(loadStatus, 5000);
 </script>
 </body>
