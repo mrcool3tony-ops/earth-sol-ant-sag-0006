@@ -7,8 +7,10 @@
   body { background:#0b0f19; color:#00ffcc; font-family:monospace; padding:20px; }
   .grid { display:grid; grid-template-columns: 1fr 1fr; gap:15px; }
   .card { border:1px solid #00ffcc44; background:#111827; padding:15px; border-radius:6px; margin-bottom:15px; }
-  button { background:#00ffcc; color:#0b0f19; border:none; padding:8px 12px; font-weight:bold; cursor:pointer; margin:4px 4px 4px 0; }
-  input, select { background:#1f2937; color:#fff; border:1px solid #374151; padding:8px; width:95%; margin-bottom:8px; }
+  button { background:#00ffcc; color:#0b0f19; border:none; padding:8px 12px; font-weight:bold; cursor:pointer; margin:4px 4px 4px 0; border-radius:4px; }
+  .paypal-btn { background:#ffc439; color:#111827; width:100%; padding:12px; font-size:14px; font-weight:bold; border-radius:6px; margin-top:6px; }
+  .paypal-btn:hover { background:#f5b82e; }
+  input, select { background:#1f2937; color:#fff; border:1px solid #374151; padding:8px; width:95%; margin-bottom:8px; border-radius:4px; }
   pre { background:#000; padding:10px; color:#a7f3d0; overflow-x:auto; max-height:180px; }
   .tier-list { font-size:12px; color:#9ca3af; margin-bottom:10px; line-height:1.5; }
 </style>
@@ -28,7 +30,7 @@
       <pre id="output">Ready...</pre>
     </div>
     <div class="card">
-      <h3>SANN Edge Cloud Plans // PayPal Gateway</h3>
+      <h3>SANN Edge Cloud Plans // PayPal Direct</h3>
       <div class="tier-list">
         • <b>$4.99</b> — Community Supporter & Demo Access<br>
         • <b>$15.00</b> — Starter Edge Node (Alpha 5/6 API)<br>
@@ -36,58 +38,32 @@
         • <b>$150.00</b> — Custom Sovereign Node Deployment
       </div>
       <select id="planSelect">
-        <option value="4.99">Community Supporter — $4.99 USD</option>
-        <option value="15.00">Starter Edge Node — $15.00 USD</option>
-        <option value="49.00">Pro Local AI Setup — $49.00 USD</option>
-        <option value="150.00">Custom Sovereign Node — $150.00 USD</option>
+        <option value="4.99" data-name="SANN Edge Cloud - Community Supporter">Community Supporter — $4.99 USD</option>
+        <option value="15.00" data-name="SANN Edge Cloud - Starter Edge Node">Starter Edge Node — $15.00 USD</option>
+        <option value="49.00" data-name="SANN Edge Cloud - Pro Local AI Setup">Pro Local AI Setup — $49.00 USD</option>
+        <option value="150.00" data-name="SANN Edge Cloud - Custom Sovereign Node">Custom Sovereign Node — $150.00 USD</option>
       </select>
-      <div id="paypal-button-container">Loading PayPal Gateway...</div>
+      <button class="paypal-btn" onclick="checkoutPayPal()">Pay Now with PayPal (USD)</button>
+      <div style="font-size:11px; color:#9ca3af; margin-top:8px;">Direct Merchant Gateway: mr.cool3.tony@gmail.com</div>
     </div>
   </div>
 <script>
-  let paypalLoaded = false;
-
   async function loadStatus() {
     const r = await fetch('/api/status');
     const d = await r.json();
     document.getElementById('telemetry').innerHTML =
-      `<b>NODE:</b> ${d.node_id} (${d.host}) | <b>OLLAMA:</b> ${d.ollama_status || "STANDBY (Public Gateway)"} | <b>PAYPAL:</b> ${d.paypal_ready ? d.paypal_mode.toUpperCase() : 'NO KEYS SET'}<br>` +
+      `<b>NODE:</b> ${d.node_id} (${d.host}) | <b>OLLAMA:</b> ${d.ollama_status || 'STANDBY'} | <b>GATEWAY:</b> DIRECT PAYPAL ACTIVE<br>` +
       `<b>OBJECTS:</b> ${d.storage_count} | <b>RECENT BLOBS:</b> ${d.latest_files.join(', ') || 'None'}`;
-
-    if (d.paypal_ready && !paypalLoaded) {
-      paypalLoaded = true;
-      const s = document.createElement('script');
-      s.src = `https://paypal.com/sdk/js?client-id=${d.paypal_client_id}&currency=USD`;
-      s.onload = renderPayPalButton;
-      document.head.appendChild(s);
-    } else if (!d.paypal_ready) {
-      document.getElementById('paypal-button-container').innerHTML =
-        `<small style="color:#fbbf24;">Add PAYPAL_CLIENT_ID & PAYPAL_SECRET in Render Environment to activate live buttons.</small>`;
-    }
   }
 
-  function renderPayPalButton() {
-    document.getElementById('paypal-button-container').innerHTML = '';
-    paypal.Buttons({
-      createOrder: async () => {
-        const amount = document.getElementById('planSelect').value;
-        const r = await fetch('/api/paypal/create-order', {
-          method: 'POST',
-          body: JSON.stringify({ amount, currency: 'USD' })
-        });
-        const order = await r.json();
-        return order.id;
-      },
-      onApprove: async (data) => {
-        const r = await fetch('/api/paypal/capture-order', {
-          method: 'POST',
-          body: JSON.stringify({ orderID: data.orderID })
-        });
-        const details = await r.json();
-        document.getElementById('output').textContent = JSON.stringify(details, null, 2);
-        loadStatus();
-      }
-    }).render('#paypal-button-container');
+  function checkoutPayPal() {
+    const sel = document.getElementById('planSelect');
+    const amount = sel.value;
+    const itemName = sel.options[sel.selectedIndex].getAttribute('data-name');
+    const biz = "mr.cool3.tony@gmail.com";
+    const base = "https:" + String.fromCharCode(47, 47) + "paypal.com" + String.fromCharCode(47) + "cgi-bin" + String.fromCharCode(47) + "webscr";
+    const url = `${base}?cmd=_xclick&business=${encodeURIComponent(biz)}&item_name=${encodeURIComponent(itemName)}&amount=${amount}&currency_code=USD`;
+    window.open(url, '_blank');
   }
 
   async function sendTask(endpoint) {
