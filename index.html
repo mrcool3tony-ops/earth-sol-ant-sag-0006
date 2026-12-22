@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>SANN Edge Cloud | EARTH-SOL-ANT-SAG-0006</title>
+<style>
+  body { background:#0b0f19; color:#00ffcc; font-family:monospace; padding:20px; }
+  .card { border:1px solid #00ffcc44; background:#111827; padding:15px; margin-bottom:15px; border-radius:6px; }
+  button { background:#00ffcc; color:#0b0f19; border:none; padding:8px 14px; font-weight:bold; cursor:pointer; margin-right:8px; }
+  input { background:#1f2937; color:#fff; border:1px solid #374151; padding:8px; width:260px; }
+  pre { background:#000; padding:10px; color:#a7f3d0; overflow-x:auto; }
+</style>
+</head>
+<body>
+  <h2>SANN EDGE CLOUD // EARTH-SOL-ANT-SAG-0006</h2>
+  <div class="card" id="telemetry">Loading node telemetry...</div>
+  <div class="card">
+    <h3>Edge Compute & Local Storage Test</h3>
+    <input type="text" id="taskInput" placeholder="Enter local task or data payload...">
+    <button onclick="sendTask('/api/alpha5')">Run Alpha 5</button>
+    <button onclick="sendTask('/api/alpha6')">Run Alpha 6</button>
+    <button onclick="sendTask('/api/storage')">Save to Local Blob</button>
+    <pre id="output">Awaiting command...</pre>
+  </div>
+<script>
+  async function loadStatus() {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    document.getElementById('telemetry').innerHTML =
+      `<b>NODE:</b> ${d.node_id} | <b>STATUS:</b> ${d.status} | <b>CLOUD DEP:</b> ${d.cloud_dependency}<br>` +
+      `<b>ALPHA 5:</b> ${d.modules.Alpha_5} | <b>ALPHA 6:</b> ${d.modules.Alpha_6} | <b>STORAGE:</b> ${d.modules.Storage}`;
+  }
+  async function sendTask(endpoint) {
+    const task = document.getElementById('taskInput').value || 'System Check';
+    const r = await fetch(endpoint, { method:'POST', body: JSON.stringify({task}) });
+    const d = await r.json();
+    document.getElementById('output').textContent = JSON.stringify(d, null, 2);
+    loadStatus();
+  }
+  loadStatus(); setInterval(loadStatus, 5000);
+</script>
+</body>
+</html>
