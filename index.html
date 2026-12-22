@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+<meta charset="UTF-8">
 <title>SANN Edge Cloud | EARTH-SOL-ANT-SAG-0006</title>
 <style>
   body { background:#0b0f19; color:#00ffcc; font-family:monospace; padding:20px; }
@@ -50,7 +51,7 @@
     const r = await fetch('/api/status');
     const d = await r.json();
     document.getElementById('telemetry').innerHTML =
-      `<b>NODE:</b> ${d.node_id} (${d.host}) | <b>OLLAMA:</b> ${d.ollama_status} | <b>PAYPAL:</b> ${d.paypal_ready ? d.paypal_mode.toUpperCase() : 'NO KEYS SET'}<br>` +
+      `<b>NODE:</b> ${d.node_id} (${d.host}) | <b>OLLAMA:</b> ${d.ollama_status || "STANDBY (Public Gateway)"} | <b>PAYPAL:</b> ${d.paypal_ready ? d.paypal_mode.toUpperCase() : 'NO KEYS SET'}<br>` +
       `<b>OBJECTS:</b> ${d.storage_count} | <b>RECENT BLOBS:</b> ${d.latest_files.join(', ') || 'None'}`;
 
     if (d.paypal_ready && !paypalLoaded) {
